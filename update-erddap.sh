@@ -94,7 +94,9 @@ exit 1
 fi
 
 # update datasets.xml
-sudo docker exec $CONTAINER_NAME bash -c "/datasets.d.sh > /usr/local/tomcat/content/erddap/datasets.xml"
+# -o/-w: the script writes the file itself, after reading the previous version (a `>` redirect would empty it
+# first, and DATASETSD_MARK_REMOVED_DATASETS_INACTIVE would then never find a removed dataset)
+sudo docker exec $CONTAINER_NAME /datasets.d.sh -o /usr/local/tomcat/content/erddap/datasets.xml -w
 sudo docker exec $CONTAINER_NAME bash /init.d/90-replace-datasets-secrets.sh
 
 # Get xml files that were modified[M] or added[A] since the last commit  and generate flag

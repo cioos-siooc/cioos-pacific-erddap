@@ -9,7 +9,10 @@ This repo stores CIOOS Pacific ERDDAP datasets `datasets.d/*.xml` which is used 
 
 
 ## Creating .xml snippet files for your dataset
-This repository relies on the `docker-erddap` docker container and uses the experimental `datasets.d` feature available within this container (see more documentation [here](https://github.com/axiom-data-science/docker-erddap)). To include a new dataset, apply the following steps:
+Each dataset is one file in `datasets.d/`. At every start the container builds `datasets.xml` from them
+([init.d/50-datasets.d.sh](init.d/50-datasets.d.sh) and [init.d/datasets.d.sh](init.d/datasets.d.sh), a port of the
+`datasets.d` feature of [axiom's docker-erddap](https://github.com/axiom-data-science/docker-erddap), which the
+official image doesn't have). To include a new dataset, apply the following steps:
 - create one .xml file in `datasets.d` for each dataset. Use `GenerateDatasetsXml.sh` to generate a new dataset xml.
 - the filename should match the dataset ID _exactly_ (best to copy and paste)
 - the file should start with `<dataset>` and end with `</dataset>`. There should be no XML prolog (
@@ -25,19 +28,21 @@ We are testing compliance for the CF1.6, ACDD 1.3 standards.
 The different components of the ERDDAP system and datasets configuration are defined through the environment variables present within the docker container. 
 To start a new configuration create a copy of the `sample.env` file as `.env` and fill up the different items available. The environment variables are following three main categories:
 - ERDDAP_.* variables are used to overwrite any components available within the erddap `setup.xml`. 
-- ERDDAP_DATASET_(.*) variables are used to define top level elements of the dataset.xml, see [ERDDAP Docs](https://coastwatch.pfeg.noaa.gov/erddap/download/setupDatasetsXml.html#details) for full list of parametesr. This component is using the EXPERIMENTAL feature `/datasets.d.sh` of [docker-erddap](https://github.com/axiom-data-science/docker-erddap).
-- ERDDAP_SECRET_(.*) is used to replace any expressions present within the datasets.xml by a certain value. This can be use to keep certain information secret. This component is using the EXPERIMENTAL feature `/init.d/*` of [docker-erddap](https://github.com/axiom-data-science/docker-erddap) and is handled by [init.d/replace-datasets-secrets.sh](init.d/replace-datasets-secrets.sh)
+- ERDDAP_DATASETS_(.*) variables define top-level elements of datasets.xml (e.g. `ERDDAP_DATASETS_cacheMinutes=60`), see [ERDDAP Docs](https://coastwatch.pfeg.noaa.gov/erddap/download/setupDatasetsXml.html#details) for the full list. [init.d/datasets.d.sh](init.d/datasets.d.sh) adds them; the `DATASETSD_*` variables in `sample.env` are its options.
+- ERDDAP_SECRET_(.*) is used to replace any expressions present within the datasets.xml by a certain value, to keep them out of git. [init.d/replace-datasets-secrets.sh](init.d/replace-datasets-secrets.sh) does it after the build, at every start and in `update-erddap.sh`.
 
-**ERDDAP version.** The image is `axiom/docker-erddap:v2.31.1` (ERDDAP 2.31.1, Java 25) with its Java replaced by
-Temurin 25.0.5.1+2 for CVE-2026-114938 / GHSA-6g7j-4xh3-xq2q (a JVM Base64 bug; every one of our ERDDAP hosts has the
-affected CPU feature). The [Dockerfile](Dockerfile) builds it as `cioos-pacific-erddap/erddap:v2.31.1-temurin25.0.5.1`:
-run `docker compose build erddap` on a host before `docker compose up -d erddap`. The compose file also sets
-`JAVA_OPTS=-XX:-UseBASE64Intrinsics`, ERDDAP 2.31.2's workaround for the same CVE, so it holds even on an unpatched
-Java; hosts keep their own JVM options in `CATALINA_OPTS`. Go back to the plain axiom image
-once it ships Temurin 25.0.5.1 or newer (check with `docker run --rm --entrypoint java <image> -version`). Since v2.27 the image builds
-`datasets.xml` from `datasets.d/` in its own `/init.d/50-datasets.d.sh`, so the compose files mount only our secrets
-script, as `/init.d/90-replace-datasets-secrets.sh`: mounting the whole `init.d/` would hide the image's script, and
-ERDDAP would start with a stale `datasets.xml`. The 90- prefix runs it after the build. Other changes since 2.23 that
+**ERDDAP version.** The image is the official `erddap/erddap:v2.31.3`, the one
+[cioos-national-erddap](https://github.com/cioos-siooc/cioos-national-erddap) uses. It ships Temurin 25.0.5.1+2, which
+fixes CVE-2026-114938 / GHSA-6g7j-4xh3-xq2q (a JVM Base64 bug; every one of our ERDDAP hosts has the affected CPU
+feature), and its `setenv.sh` also adds `-XX:-UseBASE64Intrinsics`. Hosts keep their own JVM options in
+`CATALINA_OPTS` and the heap in `ERDDAP_MIN_MEMORY` / `ERDDAP_MAX_MEMORY`. The image has no `datasets.d` support, so
+the compose files mount our scripts: `init.d/50-datasets.d.sh` (builds datasets.xml at start, backing up the previous
+one), `init.d/datasets.d.sh` at `/datasets.d.sh` (the builder, also called by `update-erddap.sh`) and the secrets
+script as `/init.d/90-replace-datasets-secrets.sh`. The two `init.d/*datasets.d.sh` scripts must stay executable:
+the entrypoint sources non-executable `.sh` files instead of running them. Unlike axiom's builder, ours copies the
+fragments as written (CI's `check-datasets.py` parses every one) and has no envsubst pass (CI rejects `$NAME`
+placeholders). Compared with the patched axiom 2.31.1 image it replaces (2026-11-26, same datasets and prod's
+settings on both), every metadata and data response was byte-identical. Other changes since 2.23 that
 can matter here: CORS is off unless `ERDDAP_enableCors=true`; ERDDAP builds its URLs from the request's `Host` and
 `X-Forwarded-Proto` headers (`useHeadersForUrl`, default since 2.28), so a proxy in front must pass them; and
 `/erddap/metrics` (Prometheus) is public unless a proxy blocks it.

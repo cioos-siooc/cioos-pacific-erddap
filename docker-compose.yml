@@ -1,19 +1,17 @@
 services:
   erddap:
     container_name: ${CONTAINER_NAME:-erddap}
-    # axiom/docker-erddap:v2.31.1 with Java patched for CVE-2026-114938 (Dockerfile). `docker compose build erddap`
-    # on each host; back to the axiom image once it ships Temurin >= 25.0.5.1.
-    image: cioos-pacific-erddap/erddap:v2.31.1-temurin25.0.5.1
-    build: .
+    # The official ERDDAP image, as cioos-national-erddap uses. v2.31.3 ships Temurin 25.0.5.1+2 (CVE-2026-114938
+    # fixed) and adds -XX:-UseBASE64Intrinsics itself. It has no datasets.d support: init.d/50-datasets.d.sh and
+    # init.d/datasets.d.sh (mounted below) build datasets.xml from datasets.d/ at every start.
+    image: erddap/erddap:v2.31.3
     restart: unless-stopped
     env_file:
       - .env
     environment:
-      # Tomcat's logs readable (0644 instead of 0640) by erddap-logs, which runs as another user
+      # Tomcat's logs readable (0644 instead of 0640) by erddap-logs, which runs as another user (catalina.sh
+      # applies it). Hosts set their own JVM options in CATALINA_OPTS (.env).
       UMASK: "0022"
-      # CVE-2026-114938: ERDDAP 2.31.2's workaround, on top of the patched Java (Dockerfile). Hosts set their own
-      # JVM options in CATALINA_OPTS (.env), so this doesn't override them.
-      JAVA_OPTS: "-XX:-UseBASE64Intrinsics"
     ports:
       - "${HOST_PORT:-8090}:8080"
     volumes:
@@ -24,8 +22,10 @@ services:
       # Tomcat's own temp dir: the image chowns it on every start, so it must never be the host's /tmp
       - "./tomcat-temp:/usr/local/tomcat/temp/"
       - "./datasets.d:/datasets.d:ro"
-      # only our script: since v2.27 the image builds datasets.xml from /datasets.d in its own
-      # /init.d/50-datasets.d.sh, which mounting the whole directory would hide. 90- runs after it.
+      # datasets.d → datasets.xml (50-), then the secrets filled in (90-). /datasets.d.sh is also what
+      # update-erddap.sh calls to rebuild datasets.xml in the running container.
+      - "./init.d/datasets.d.sh:/datasets.d.sh:ro"
+      - "./init.d/50-datasets.d.sh:/init.d/50-datasets.d.sh:ro"
       - "./init.d/replace-datasets-secrets.sh:/init.d/90-replace-datasets-secrets.sh:ro"
       - ./tomcatLogs:/usr/local/tomcat/logs
       # access-log format for cioos-pacific-obs analytics (comment in the file). Not :ro: the image chowns it.

@@ -1,9 +1,8 @@
 # see the .env file to set the variables used here
 services:
   erddap:
-    # Java patched for CVE-2026-114938 (Dockerfile); ERDDAP_DOCKER_IMAGE picks another image
-    image: ${ERDDAP_DOCKER_IMAGE:-cioos-pacific-erddap/erddap:v2.31.1-temurin25.0.5.1}
-    build: .
+    # the official image, as in docker-compose.yml; ERDDAP_DOCKER_IMAGE picks another one
+    image: ${ERDDAP_DOCKER_IMAGE:-erddap/erddap:v2.31.3}
     restart: always
     container_name: ${CONTAINER_NAME:-erddap}
     env_file:
@@ -18,8 +17,9 @@ services:
       # Tomcat's own temp dir: the image chowns it on every start, so it must never be the host's /tmp
       - "./tomcat-temp:/usr/local/tomcat/temp/"
       - "./datasets.d:/datasets.d:ro"
-      # only our script: since v2.27 the image builds datasets.xml from /datasets.d in its own
-      # /init.d/50-datasets.d.sh, which mounting the whole directory would hide. 90- runs after it.
+      # datasets.d → datasets.xml (50-), then the secrets (90-); see docker-compose.yml
+      - "./init.d/datasets.d.sh:/datasets.d.sh:ro"
+      - "./init.d/50-datasets.d.sh:/init.d/50-datasets.d.sh:ro"
       - "./init.d/replace-datasets-secrets.sh:/init.d/90-replace-datasets-secrets.sh:ro"
     healthcheck:
       test:

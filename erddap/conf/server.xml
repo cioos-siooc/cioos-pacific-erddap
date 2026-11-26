@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- The image's server.xml (axiom/docker-erddap v2.31.1, Tomcat 11) with one change: the access log's format,
+<!-- The image's server.xml (erddap/erddap v2.31.3, Tomcat 11; same as axiom v2.31.1's) with one change: the access log's format,
      in the field order cioos-pacific-obs's analytics expect (its central/gateway/analytics/common.yaml):
        client ident user [time] "request" status bytes "referrer" "user agent" ms country peer
      The client is the real address: RemoteIpValve takes it from the proxy's X-Forwarded-For

@@ -5,6 +5,7 @@
 
 - every fragment parses as XML (no leftover merge-conflict markers) and holds exactly one <dataset>
 - the file is named after its datasetID, and no datasetID appears twice
+- no $NAME / ${NAME} placeholders (datasets.xml is built without envsubst)
 - file-based datasets read /datasets/<datasetID>/, the layout cioos-pacific-bucket's `pull` and restore write
   (any other fileDir is empty on a server rebuilt from the bucket)
 - database datasets connect through the hakai_database_connection placeholder, never a literal JDBC URL with
@@ -12,6 +13,7 @@
 Exits 1 and lists every problem.
 """
 
+import re
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -19,6 +21,8 @@ from pathlib import Path
 FILE_TYPES_WITHOUT_FILEDIR = {"EDDTableFromDatabase", "EDDTableFromErddap", "EDDGridFromErddap",
                               "EDDTableFromDapSequence", "EDDGridFromDap", "EDDTableFromHyraxFiles"}
 SECRET_PLACEHOLDER = "hakai_database_connection"
+# $NAME or ${NAME}: axiom's image ran envsubst over datasets.xml, ours doesn't (a regex's trailing $ is fine)
+ENV_PLACEHOLDER = re.compile(r"\$\{?[A-Za-z_][A-Za-z0-9_]*\}?")
 
 
 def check(directory: Path) -> list[str]:
@@ -31,6 +35,9 @@ def check(directory: Path) -> list[str]:
         if any(m in text for m in ("<<<<<<<", "\n=======\n", ">>>>>>>")):
             problems.append(f"{path.name}: merge-conflict markers")
             continue
+        if m := ENV_PLACEHOLDER.search(text):
+            problems.append(f"{path.name}: {m.group(0)!r} looks like an environment placeholder; datasets.xml is "
+                            "built without envsubst (init.d/datasets.d.sh), use ERDDAP_SECRET_* instead")
         try:
             root = ET.fromstring(text)
         except ET.ParseError as e:
