@@ -32,6 +32,12 @@
   <dataVariable>
     <sourceName>longitude</sourceName>
     <dataType>float</dataType>
+    <addAttributes>
+      <!-- The file stores MEDS's positive-west longitudes (e.g. Victoria at +123.39) under units degrees_east,
+           which put every station in the eastern hemisphere. scale_factor -1 serves them as degrees_east.
+           Remove it if the file is ever rewritten with negated longitudes. -->
+      <att name="scale_factor" type="float">-1</att>
+    </addAttributes>
   </dataVariable>
   <dataVariable>
     <sourceName>water_depth</sourceName>
