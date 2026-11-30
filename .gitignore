@@ -25,3 +25,7 @@ docker-compose.override.yml
 
 # Tomcat temp dir (docker-compose.yml)
 tomcat-temp/
+
+# admin subset tables, generated per host by refresh-subset-tables.sh
+erddap/content/subset/
+refresh-subset-tables.log

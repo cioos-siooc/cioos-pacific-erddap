@@ -226,6 +226,32 @@ ERDDAP_SECRET_hakai_database_connection=jdbc:postgresql://pipelines-db:5432/cioo
 Then `docker compose up -d` (starts `pipelines-db`) and restart `erddap` so the new `.env` value is applied.
 Check the connection from the ERDDAP container with `docker compose exec erddap bash -c 'cat < /dev/null > /dev/tcp/pipelines-db/5432 && echo ok'`.
 
+## Subset tables of the database datasets
+
+ERDDAP 2.31 (still in 2.31.3 and upstream `main`) can't build the subset table of an `EDDTableFromDatabase` dataset
+that sets `subsetVariables`. Since v2.31.0, `getDataForDapQuery` tries to answer every query from that table,
+including the query that builds it, so ERDDAP's recursion guard throws "Unable to create subsetVariablesDataTable.
+(in danger of stack overflow)". For `DFO_MEDS_BUOYS` and `ECCC_MSC_BUOYS` this breaks the Subset page, the Data
+Access Form, Make A Graph, station maps and `distinct()` station lists. The last three return HTTP 200 with the
+error in the page, so checks that look only for 500s miss them.
+
+ERDDAP reads an admin-provided table, `erddap/content/subset/<datasetID>.json`, before it reaches the failing code.
+`refresh-subset-tables.sh` makes that file from the running ERDDAP and flags the dataset to reload. It handles every
+active database dataset with `subsetVariables`. A daily cron line on each host keeps it current:
+
+```bash
+15 10 * * *  cd /opt/cioos-pacific-erddap && ./refresh-subset-tables.sh >> refresh-subset-tables.log 2>&1
+```
+
+- Run it by hand after changing a dataset's `subsetVariables`, or after adding a new database dataset that has them.
+- A station added since the last run can still be queried; it is just missing from the Subset page and dropdowns
+  until the next run.
+- The file must stay exactly as ERDDAP wrote it, one row per line. ERDDAP misreads the same table written as
+  single-line JSON without raising an error.
+- Map images requested while a dataset was broken stay in ERDDAP's cache as error images until the cache expires,
+  about an hour.
+- Once an ERDDAP release fixes the bug, delete the cron line, the script and `erddap/content/subset/`.
+
 ## Server-specific settings
 
 Keep each server's settings in its `.env` (ERDDAP reads any `setup.xml` setting from an `ERDDAP_<setting>`
@@ -237,14 +263,8 @@ variable), not in edits to tracked files. A modified `docker-compose.yml` or `er
 
 Found reviewing stage and dev-data on 2026-11-12 (ERDDAP 2.31.1). Not critical: both serve all 127 datasets.
 
-- **Subset pages of the database datasets fail on 2.31 (fix before prod's cutover; prod's 2.28.1 is fine).**
-  `DFO_MEDS_BUOYS` and `ECCC_MSC_BUOYS` return HTTP 500 "Unable to create subsetVariablesDataTable (in danger of
-  stack overflow)" for `.subset` and for any query asking only for `subsetVariables` (e.g. a distinct station list);
-  queries with a time constraint work. Since v2.31.0 `EDDTableFromDatabase.getDataForDapQuery` calls
-  `handleViaFixedOrSubsetVariables`, which asks for the subset table, which queries the dataset again, and ERDDAP's
-  recursion guard throws. 2.28.1–2.30.0 don't; upstream `main` still does. Options: drop `subsetVariables` from the
-  two XMLs (queries go to the database; only the Subset page is lost) and report it upstream, restoring the attribute
-  once fixed; or stay on 2.30.0.
+- **Subset tables of the database datasets:** worked around since 2026-11-30 (see "Subset tables of the database
+  datasets" above). Report the bug upstream; once a release fixes it, remove the workaround.
 - **ERDDAP can't send email.** Gmail rejects `ERDDAP_emailUserName` / `ERDDAP_emailPassword` ("535 Username and
   Password not accepted") on stage and dev-data, so daily reports, subscriptions and error emails aren't sent. Set a
   valid app password in each host's `.env`, and in prod's at the cutover.
