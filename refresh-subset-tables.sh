@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # refresh-subset-tables.sh [datasetID ...]
 #
-# Workaround for an ERDDAP 2.31 bug (still in 2.31.3): EDDTableFromDatabase datasets that set subsetVariables can't
+# Workaround for an ERDDAP 2.31 bug (still in 2.31.4): EDDTableFromDatabase datasets that set subsetVariables can't
 # build their subset table. getDataForDapQuery now tries to answer every query from that table, including the query
 # that builds it, so ERDDAP stops with "Unable to create subsetVariablesDataTable. (in danger of stack overflow)".
 # That breaks .subset, the Data Access Form, Make A Graph, station maps and distinct() station lists.

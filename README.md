@@ -31,10 +31,12 @@ To start a new configuration create a copy of the `sample.env` file as `.env` an
 - ERDDAP_DATASETS_(.*) variables define top-level elements of datasets.xml (e.g. `ERDDAP_DATASETS_cacheMinutes=60`), see [ERDDAP Docs](https://coastwatch.pfeg.noaa.gov/erddap/download/setupDatasetsXml.html#details) for the full list. [init.d/datasets.d.sh](init.d/datasets.d.sh) adds them; the `DATASETSD_*` variables in `sample.env` are its options.
 - ERDDAP_SECRET_(.*) is used to replace any expressions present within the datasets.xml by a certain value, to keep them out of git. [init.d/replace-datasets-secrets.sh](init.d/replace-datasets-secrets.sh) does it after the build, at every start and in `update-erddap.sh`.
 
-**ERDDAP version.** The image is the official `erddap/erddap:v2.31.3`, the one
+**ERDDAP version.** The image is the official `erddap/erddap:v2.31.4`, the image family
 [cioos-national-erddap](https://github.com/cioos-siooc/cioos-national-erddap) uses. It ships Temurin 25.0.5.1+2, which
 fixes CVE-2026-114938 / GHSA-6g7j-4xh3-xq2q (a JVM Base64 bug; every one of our ERDDAP hosts has the affected CPU
-feature), and its `setenv.sh` also adds `-XX:-UseBASE64Intrinsics`. Hosts keep their own JVM options in
+feature), and its `setenv.sh` also adds `-XX:-UseBASE64Intrinsics`. 2.31.4 (2026-12-07) changes only dependencies,
+among them netcdf-java 5.10.0 → 5.11.1, which fixes malicious XML (NcML, THREDDS catalogs) leading to local file
+disclosure or SSRF. None of our datasets reads NcML or THREDDS, but the fix is worth having. Hosts keep their own JVM options in
 `CATALINA_OPTS` and the heap in `ERDDAP_MIN_MEMORY` / `ERDDAP_MAX_MEMORY`. The image has no `datasets.d` support, so
 the compose files mount our scripts: `init.d/50-datasets.d.sh` (builds datasets.xml at start, backing up the previous
 one), `init.d/datasets.d.sh` at `/datasets.d.sh` (the builder, also called by `update-erddap.sh`) and the secrets
@@ -233,7 +235,7 @@ Check the connection from the ERDDAP container with `docker compose exec erddap 
 
 ## Subset tables of the database datasets
 
-ERDDAP 2.31 (still in 2.31.3 and upstream `main`) can't build the subset table of an `EDDTableFromDatabase` dataset
+ERDDAP 2.31 (still in 2.31.4, checked 2026-12-14, and upstream `main`) can't build the subset table of an `EDDTableFromDatabase` dataset
 that sets `subsetVariables`. Since v2.31.0, `getDataForDapQuery` tries to answer every query from that table,
 including the query that builds it, so ERDDAP's recursion guard throws "Unable to create subsetVariablesDataTable.
 (in danger of stack overflow)". For `DFO_MEDS_BUOYS` and `ECCC_MSC_BUOYS` this breaks the Subset page, the Data

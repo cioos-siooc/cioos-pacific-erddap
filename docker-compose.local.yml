@@ -2,7 +2,7 @@
 services:
   erddap:
     # the official image, as in docker-compose.yml; ERDDAP_DOCKER_IMAGE picks another one
-    image: ${ERDDAP_DOCKER_IMAGE:-erddap/erddap:v2.31.3}
+    image: ${ERDDAP_DOCKER_IMAGE:-erddap/erddap:v2.31.4}
     restart: always
     container_name: ${CONTAINER_NAME:-erddap}
     env_file:

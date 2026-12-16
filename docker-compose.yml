@@ -1,10 +1,10 @@
 services:
   erddap:
     container_name: ${CONTAINER_NAME:-erddap}
-    # The official ERDDAP image, as cioos-national-erddap uses. v2.31.3 ships Temurin 25.0.5.1+2 (CVE-2026-114938
-    # fixed) and adds -XX:-UseBASE64Intrinsics itself. It has no datasets.d support: init.d/50-datasets.d.sh and
+    # The official ERDDAP image, as cioos-national-erddap uses. v2.31.4 ships Temurin 25.0.5.1+2 (CVE-2026-114938
+    # fixed) and netcdf-java 5.11.1 (its XML/NcML security fix), and adds -XX:-UseBASE64Intrinsics itself. It has no datasets.d support: init.d/50-datasets.d.sh and
     # init.d/datasets.d.sh (mounted below) build datasets.xml from datasets.d/ at every start.
-    image: erddap/erddap:v2.31.3
+    image: erddap/erddap:v2.31.4
     restart: unless-stopped
     env_file:
       - .env
